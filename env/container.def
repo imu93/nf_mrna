@@ -1,0 +1,80 @@
+Bootstrap: docker
+From: condaforge/miniforge3:24.1.2-0
+
+%labels
+    Author Isaac Martinez, PhD
+    Description SIF with tools for RNA-seq analysis
+
+%environment
+    export LC_ALL=C
+    export LANG=C
+    export PATH=/opt/conda/envs/RNA_seq_nf/bin:$PATH
+
+%post
+    set -e
+
+    conda config --system --remove-key channels || true
+    conda config --system --add channels conda-forge
+    conda config --system --add channels bioconda
+    conda config --system --set channel_priority strict
+    conda config --system --set solver libmamba
+
+    mamba create -y -n RNA_seq_nf \
+        -c conda-forge \
+        -c bioconda \
+        star \
+        fastp \
+        fastqc \
+        multiqc \
+        samtools \
+        nextflow \
+        r-base \
+        r-dplyr \
+	r-pacman \
+        bioconductor-rsubread \
+        bioconductor-rtracklayer \
+        bioconductor-edger
+
+    conda clean -afy
+
+%runscript
+    export PATH=/opt/conda/envs/RNA_seq_nf/bin:$PATH
+    exec "$@"
+
+%test
+    set -e
+
+    export PATH=/opt/conda/envs/RNA_seq_nf/bin:$PATH
+    export HOME=/tmp
+    export NXF_HOME=/tmp/.nextflow
+    mkdir -p "$NXF_HOME"
+
+    echo "Testing command availability..."
+
+    command -v STAR
+    command -v fastp
+    command -v fastqc
+    command -v multiqc
+    command -v samtools
+    command -v nextflow
+    command -v Rscript
+
+    echo "Testing versions..."
+
+    STAR --version
+    fastp --version
+    fastqc --version
+    multiqc --version
+    samtools --version | head -n 2
+    nextflow -version
+
+    Rscript -e '
+        packages <- c("Rsubread", "rtracklayer", "edgeR", "dplyr")
+        missing <- packages[
+            !vapply(packages, requireNamespace, logical(1), quietly = TRUE)
+        ]
+        if (length(missing)) {
+            stop("Missing R packages: ", paste(missing, collapse = ", "))
+        }
+        cat("All required R packages are installed\n")
+    '
